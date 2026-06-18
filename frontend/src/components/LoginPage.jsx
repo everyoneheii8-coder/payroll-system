@@ -69,13 +69,13 @@ export default function LoginPage({ setUser }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 40 }}>
           <div style={{ width: 48, height: 48, borderRadius: 14, background: 'linear-gradient(135deg,#7C3AED,#4F46E5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, color: '#fff', boxShadow: '0 8px 24px rgba(124,58,237,0.4)' }}>₱</div>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>PayrollMarist</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>Bukti transfer</div>
             <div style={{ fontSize: 11, color: '#6B7280' }}>PT Swabina Gatra</div>
           </div>
         </div>
 
         <div style={{ fontSize: 42, fontWeight: 800, color: '#fff', lineHeight: 1.2, marginBottom: 16 }}>
-          Sistem Payroll<br />
+          Sistem Bukti transfer<br />
           <span style={{ background: 'linear-gradient(135deg,#A78BFA,#34D399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Multi Role</span>
         </div>
         <div style={{ fontSize: 14, color: '#6B7280', marginBottom: 40, maxWidth: 400 }}>

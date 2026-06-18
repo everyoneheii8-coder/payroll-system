@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+const mongoose = require('mongoose')
 
 const payrollSchema = new mongoose.Schema({
   no: Number,
@@ -10,6 +10,13 @@ const payrollSchema = new mongoose.Schema({
   rekening: String,
   bank: String,
   tahap: String,
-});
+  status: {
+    type: String,
+    enum: ['belum_diproses', 'tahap_diisi', 'siap_ekspor', 'sudah_dikirim'],
+    default: 'belum_diproses'
+  },
+  verifikasiNorek: { type: Boolean, default: false },
+  catatanBendahara: { type: String, default: '' }
+}, { timestamps: true })
 
-module.exports = mongoose.model('Payroll', payrollSchema);
+module.exports = mongoose.model('Payroll', payrollSchema)

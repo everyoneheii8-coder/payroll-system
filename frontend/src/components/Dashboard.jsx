@@ -275,7 +275,7 @@ export default function Dashboard({ permissions }) {
                   cursor: 'pointer', outline: 'none', width: 80
                 }}
               >
-                {[1,2,3,4,5,6,7,8,9].map(n => (
+                {[0,1,2,3,4,5,6,7,8,9].map(n => (
                   <option key={n} value={String(n)} style={{ background: '#1A1A2E' }}>Tahap {n}</option>
                 ))}
               </select>
@@ -480,7 +480,7 @@ export default function Dashboard({ permissions }) {
       <div style={{ marginBottom: 20 }}>
         <label style={{ fontSize: 11, color: '#94A3B8', display: 'block', marginBottom: 6 }}>Set Tahap Baru</label>
         <div style={{ display: 'flex', gap: 8 }}>
-          {[1,2,3,4,5].map(n => (
+          {[0,1,2,3,4,5].map(n => (
             <div key={n} onClick={() => setNewTahapProject(String(n))}
               style={{
                 flex: 1, padding: '10px 0', textAlign: 'center', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 14,

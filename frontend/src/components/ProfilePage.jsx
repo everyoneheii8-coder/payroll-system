@@ -9,12 +9,6 @@ import {
 export default function ProfilePage() {
   const features = [
     {
-      title: 'Payroll Automation',
-      desc: 'Import Excel otomatis, proses payroll realtime, dan export bank integration.',
-      icon: <Wallet size={32} />,
-      color: '#7B61FF'
-    },
-    {
       title: 'Multi Project System',
       desc: 'Pengelompokan payroll berdasarkan project dan unit kerja.',
       icon: <FolderKanban size={32} />,
@@ -141,7 +135,7 @@ export default function ProfilePage() {
                 color: '#6B5CFF'
               }}
             >
-              Sistem Payroll & Keuangan
+              Sistem manage transfer 
             </div>
 
             <div
@@ -363,7 +357,7 @@ export default function ProfilePage() {
                   marginBottom: 8
                 }}
               >
-                Sistem Payroll & Keuangan
+                Sistem manage transfer 
               </div>
 
               <div

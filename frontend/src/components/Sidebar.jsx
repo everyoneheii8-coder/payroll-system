@@ -1,4 +1,5 @@
-import { LayoutDashboard, Upload, FolderOpen, Building2, FileOutput, UserCircle, Settings, X, Users, ShieldCheck } from 'lucide-react'
+import { LayoutDashboard, Upload, FolderOpen, Building2, FileOutput, UserCircle, Settings, X, Users, ShieldCheck, GitBranch } from 'lucide-react'
+
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', id: 'dashboard', permission: 'dashboard' },
@@ -6,6 +7,7 @@ const navItems = [
   { icon: FolderOpen, label: 'Per Project', id: 'project', permission: 'project' },
   { icon: Building2, label: 'Per Bank', id: 'bank', permission: 'bank' },
   { icon: FileOutput, label: 'Export', id: 'export', permission: 'export' },
+{ icon: GitBranch, label: 'Alur Kerja', id: 'alur-kerja', permission: 'alurKerja' },
 ]
 
 export default function Sidebar({ active, setActive, sidebarOpen, setSidebarOpen, isMobile, permissions, user }) {
@@ -13,7 +15,7 @@ export default function Sidebar({ active, setActive, sidebarOpen, setSidebarOpen
     width: sidebarOpen ? 240 : 0,
     minWidth: sidebarOpen ? 240 : 0,
     padding: sidebarOpen ? '14px 10px' : 0,
-    background: '#26215C',
+    background: '#26215C', 
     display: 'flex',
     flexDirection: 'column',
     gap: 4,
@@ -49,9 +51,9 @@ export default function Sidebar({ active, setActive, sidebarOpen, setSidebarOpen
             <span style={{ color: '#fff', fontWeight: 700, fontSize: 14 }}>₱</span>
           </div>
           <div>
-            <div style={{ color: '#fff', fontWeight: 600, fontSize: 13 }}>PayrollMarist</div>
+            <div style={{ color: '#fff', fontWeight: 600, fontSize: 13 }}>Bukti transfer</div>
             <div style={{ color: '#AFA9EC', fontSize: 10 }}>v1.0 — Keuangan</div>
-          </div>
+          </div> 
         </div>
         {isMobile && sidebarOpen && (
           <button onClick={() => setSidebarOpen(false)} style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.16)', color: '#fff', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>

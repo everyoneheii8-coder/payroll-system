@@ -6,7 +6,8 @@ export default function HistoryPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [filter, setFilter] = useState('Semua')
   const perPage = 10
-
+  const [showCleanup, setShowCleanup] = useState(false)
+  const [cleanupRange, setCleanupRange] = useState({ start: '', end: '' })
   useEffect(() => { fetchHistory() }, [])
 
   const fetchHistory = async () => {
@@ -22,19 +23,85 @@ export default function HistoryPage() {
 
   const totalPages = Math.ceil(filtered.length / perPage)
   const paginated = filtered.slice((currentPage - 1) * perPage, currentPage * perPage)
+  const handleBersihkanRiwayat = async () => {
+  if (!cleanupRange.start || !cleanupRange.end) {
+    alert('Pilih bulan awal dan akhir terlebih dahulu')
+    return
+  }
+  if (cleanupRange.start > cleanupRange.end) {
+    alert('Bulan awal tidak boleh lebih besar dari bulan akhir')
+    return
+  }
+  const confirmed = window.confirm(
+    `Hapus semua riwayat dari ${cleanupRange.start} sampai ${cleanupRange.end}? Tindakan ini tidak bisa dibatalkan.`
+  )
+  if (!confirmed) return
 
+  try {
+    await axios.delete('http://localhost:5000/api/payroll/history', {
+      params: { startMonth: cleanupRange.start, endMonth: cleanupRange.end }
+    })
+    setShowCleanup(false)
+    setCleanupRange({ start: '', end: '' })
+    fetchHistory()
+  } catch (err) {
+    console.log(err)
+    alert('Gagal membersihkan riwayat')
+  }
+}
   return (
     <div style={{ padding: 20, background: '#0F0F1A', minHeight: '100%', color: '#E2E8F0' }}>
 
       {/* HEADER */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-        <div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>Riwayat Aktivitas</div>
-          <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-            {filtered.length} aktivitas · halaman {currentPage} dari {totalPages || 1}
-          </div>
-        </div>
-      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 12 }}>
+  <div>
+    <div style={{ fontSize: 18, fontWeight: 700, color: '#fff' }}>Riwayat Aktivitas</div>
+    <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+      {filtered.length} aktivitas · halaman {currentPage} dari {totalPages || 1}
+    </div>
+  </div>
+
+  <button
+    onClick={() => setShowCleanup(prev => !prev)}
+    style={{
+      background: showCleanup ? '#7C3AED' : 'rgba(124,58,237,0.2)',
+      color: showCleanup ? '#fff' : '#A78BFA',
+      border: '1px solid rgba(124,58,237,0.4)',
+      borderRadius: 8, fontSize: 11, fontWeight: 700,
+      padding: '8px 14px', cursor: 'pointer'
+    }}
+  >
+    🗑 Bersihkan Riwayat
+  </button>
+</div>
+
+{showCleanup && (
+  <div style={{
+    background: '#1A1A2E', border: '1px solid rgba(124,58,237,0.3)',
+    borderRadius: 12, padding: 16, marginBottom: 16, marginTop: 12,
+    display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end'
+  }}>
+    <div>
+      <div style={{ fontSize: 11, color: '#94A3B8', marginBottom: 4 }}>Dari bulan</div>
+      <input type="month" value={cleanupRange.start}
+        onChange={e => setCleanupRange(r => ({ ...r, start: e.target.value }))}
+        style={{ background: '#0F0F1A', color: '#E2E8F0', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '8px 10px', fontSize: 12 }} />
+    </div>
+    <div>
+      <div style={{ fontSize: 11, color: '#94A3B8', marginBottom: 4 }}>Sampai bulan</div>
+      <input type="month" value={cleanupRange.end}
+        onChange={e => setCleanupRange(r => ({ ...r, end: e.target.value }))}
+        style={{ background: '#0F0F1A', color: '#E2E8F0', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '8px 10px', fontSize: 12 }} />
+    </div>
+    <button onClick={handleBersihkanRiwayat}
+      style={{ background: '#DC2626', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+      Hapus Riwayat
+    </button>
+    <div style={{ fontSize: 10, color: '#64748B', flexBasis: '100%' }}>
+      Contoh: pilih Mei 2026 dan Juni 2026 untuk menghapus semua riwayat di periode tersebut.
+    </div>
+  </div>
+)}
 
       {/* FILTER TABS */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, marginTop: 12 }}>

@@ -12,9 +12,10 @@ import HistoryPage from './components/HistoryPage'
 import LoginPage from './components/LoginPage'
 import ManageRolePage from './components/ManageRolePage'
 import AdminKaryawan from './components/AdminKaryawan'
+import AlurKerja from './components/AlurKerja'
 
 export default function App() {
-  const [active, setActive] = useState('dashboard')
+  const [active, setActive] = useState(localStorage.getItem('active') || 'dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768)
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
   const [user, setUser] = useState(
@@ -23,16 +24,20 @@ export default function App() {
     localStorage.getItem('user')
   )
 )
-  useEffect(() => {
+ useEffect(() => {
     const handleResize = () => {
       const mobile = window.innerWidth < 768
       setIsMobile(mobile)
       if (!mobile) setSidebarOpen(true)
     }
-
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [])
+
+  useEffect(() => {
+    localStorage.setItem('active', active)
+  }, [active])
+
   const [roles, setRoles] = useState(
 
   JSON.parse(
@@ -48,7 +53,8 @@ export default function App() {
       manageRole: true,
       editPayroll: true,
       deletePayroll: true,
-      editTahap: true
+      editTahap: true,
+      alurKerja:true
     },
     sdm: {
       dashboard: true,
@@ -60,7 +66,8 @@ export default function App() {
       manageRole: true,
       editPayroll: true,
       deletePayroll: true,
-      editTahap: true
+      editTahap: true,
+      alurKerja:true
     },
 
     akuntansi: {
@@ -73,7 +80,8 @@ export default function App() {
       manageRole: false,
       editPayroll: false,
       deletePayroll: false,
-      editTahap: false
+      editTahap: false,
+      alurKerja:true
     },
 
     bendahara: {
@@ -86,7 +94,8 @@ export default function App() {
       manageRole: false,
       editPayroll: false,
       deletePayroll: false,
-      editTahap: false
+      editTahap: false,
+      alurKerja:true
     },
 
     billing: {
@@ -99,7 +108,8 @@ export default function App() {
       manageRole: false,
       editPayroll: false,
       deletePayroll: false,
-      editTahap: true
+      editTahap: true,
+      alurKerja:true
     }
 
   }
@@ -127,6 +137,11 @@ useEffect(() => {
     const url = URL.createObjectURL(new Blob([res.data]))
     const a = document.createElement('a'); a.href = url; a.download = 'payroll_per_bank.xlsx'; a.click()
   }
+  const getPeriodeAktif = () => {
+  const bulanIndo = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']
+  const now = new Date()
+  return `${now.getDate()} ${bulanIndo[now.getMonth()]} ${now.getFullYear()}`
+}
   if (!user) {
 
   return (
@@ -160,17 +175,10 @@ useEffect(() => {
                 'admin-karyawan': 'Kelola Karyawan'
               }[active] || 'Dashboard'}
               </div>
-              <div style={{ fontSize: 11, color: '#7F77DD' }}>Periode aktif: Mei 2026</div>
+              <div style={{ fontSize: 11, color: '#7F77DD' }}>Periode aktif: {getPeriodeAktif()}</div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button onClick={() => setActive('import')} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#534AB7', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-              <Upload size={14} /> Import Excel
-            </button>
-            <button onClick={exportBank} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#1D9E75', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-              <Download size={14} /> Export Bank
-            </button>
-          </div>
+        
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {active === 'dashboard' && (
@@ -194,6 +202,7 @@ useEffect(() => {
           )}
           {active === 'profile' && <ProfilePage />}
           {active === 'admin-karyawan' && user?.role === 'admin' && <AdminKaryawan />}
+          {active === 'alur-kerja' && <AlurKerja user={user} />}
           {active === 'manage-role' && (
             <ManageRolePage
               roles={roles}
