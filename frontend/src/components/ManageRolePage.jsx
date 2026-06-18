@@ -1,34 +1,50 @@
+import axios from 'axios'
 const roleConfig = {
-  admin:      { color: '#7C3AED', icon: '👑', label: 'Admin' },
-  sdm:        { color: '#7C3AED', icon: '👥', label: 'SDM' },
-  akuntansi:  { color: '#059669', icon: '📊', label: 'Akuntansi' },
-  bendahara:  { color: '#D97706', icon: '💰', label: 'Bendahara' },
-  billing:    { color: '#DB2777', icon: '🧾', label: 'Billing' },
+  admin: { color: '#7C3AED', icon: '👑', label: 'Admin' },
+  sdm: { color: '#7C3AED', icon: '👥', label: 'SDM' },
+  akuntansi: { color: '#059669', icon: '📊', label: 'Akuntansi' },
+  bendahara: { color: '#D97706', icon: '💰', label: 'Bendahara' },
+  billing: { color: '#DB2777', icon: '🧾', label: 'Billing' },
 }
 
 const permissionLabels = {
-  dashboard:     { label: 'Dashboard',      icon: '🏠' },
-  import:        { label: 'Import Data',    icon: '📥' },
-  project:       { label: 'Per Project',    icon: '📁' },
-  bank:          { label: 'Per Bank',       icon: '🏦' },
-  export:        { label: 'Export',         icon: '📤' },
-  history:       { label: 'Riwayat',        icon: '🕓' },
-  manageRole:    { label: 'Manage Role',    icon: '🛡️' },
-  editPayroll:   { label: 'Edit Payroll',   icon: '✏️' },
-  deletePayroll: { label: 'Hapus Payroll',  icon: '🗑️' },
-  editTahap:     { label: 'Edit Tahap',     icon: '🔢' },
+  dashboard: { label: 'Dashboard', icon: '🏠' },
+  import: { label: 'Import Data', icon: '📥' },
+  project: { label: 'Per Project', icon: '📁' },
+  bank: { label: 'Per Bank', icon: '🏦' },
+  export: { label: 'Export', icon: '📤' },
+  history: { label: 'Riwayat', icon: '🕓' },
+  manageRole: { label: 'Manage Role', icon: '🛡️' },
+  editPayroll: { label: 'Edit Payroll', icon: '✏️' },
+  deletePayroll: { label: 'Hapus Payroll', icon: '🗑️' },
+  editTahap: { label: 'Edit Tahap', icon: '🔢' },
 }
 
 export default function ManageRolePage({ roles, setRoles }) {
+  if (!roles) {
+    return <div style={{ padding: 20 }}>Loading...</div>
+  }
+  const togglePermission = async (role, permission) => {
 
-  const togglePermission = (role, permission) => {
-    setRoles(prev => ({
-      ...prev,
+    const updated = {
+      ...roles,
       [role]: {
-        ...prev[role],
-        [permission]: !prev[role][permission]
+        ...roles[role],
+        [permission]: !roles[role][permission]
       }
-    }))
+    }
+    console.log('UPDATED ROLES', updated)
+    setRoles(updated)
+
+    try {
+      await axios.post(
+        'http://localhost:5000/api/roles',
+        { roles: updated }
+      )
+    } catch (err) {
+      console.error(err)
+      alert('Gagal menyimpan permission')
+    }
   }
 
   const countActive = (perms) => Object.values(perms).filter(Boolean).length

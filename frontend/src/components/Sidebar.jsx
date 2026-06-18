@@ -59,7 +59,7 @@ export default function Sidebar({ active, setActive, sidebarOpen, setSidebarOpen
           <button onClick={() => setSidebarOpen(false)} style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.16)', color: '#fff', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
             <X size={16} />
           </button>
-        )}
+        )} 
       </div>
 
       {/* MENU ADMIN — hanya muncul kalau role admin */}

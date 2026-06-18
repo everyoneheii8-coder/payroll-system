@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require('cors');
+const rolesRoutes = require('./routes/roles')
 require("dotenv").config();
 
 const payrollRoutes = require('./routes/payroll');
@@ -22,7 +23,7 @@ mongoose
   });
 
 app.use('/api/payroll', payrollRoutes);
-
+app.use('/api/roles', rolesRoutes);
 app.get("/", (req, res) => {
   res.send("Backend jalan");
 });
