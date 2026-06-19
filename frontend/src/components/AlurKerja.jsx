@@ -109,6 +109,7 @@ export default function AlurKerja({ user }) {
   const [modalVerifBank, setModalVerifBank] = useState(null)
   const [allData, setAllData] = useState([])
   const [bendaharaView, setBendaharaView] = useState('project')
+  const [loadingVerif, setLoadingVerif] = useState(null)
 
   useEffect(() => { fetchRingkasan(); fetchAllData() }, [])
 
@@ -181,23 +182,33 @@ export default function AlurKerja({ user }) {
     }
   }
 
-  // Verifikasi untuk modal BANK — state terpisah, tidak memicu modal project
-  // GANTI JADI INI:
+  // Verifikasi untuk modal BANK — state terpisah, update real-time
 const handleVerifikasiBank = async (id, verified) => {
+  setLoadingVerif(id)
   try {
     await axios.put(
       `http://localhost:5000/api/payroll/verifikasi/${id}`,
       { verifikasiNorek: verified, catatanBendahara: '' }
     )
+    // Update state lokal terlebih dahulu untuk UI responsif
     setDetailDataBank(prev =>
       prev.map(row =>
         row._id === id ? { ...row, verifikasiNorek: verified } : row
       )
     )
+    // Update allData juga agar tabel utama terupdate
+    setAllData(prev =>
+      prev.map(row =>
+        row._id === id ? { ...row, verifikasiNorek: verified } : row
+      )
+    )
+    // Fetch ulang ringkasan untuk update counter
     await fetchRingkasan()
   } catch (err) {
     console.error(err)
     alert('Gagal verifikasi!')
+  } finally {
+    setLoadingVerif(null)
   }
 }
 
@@ -661,7 +672,7 @@ const handleVerifikasiBank = async (id, verified) => {
               </thead>
               <tbody>
                 {detailDataBank.map((row, i) => (
-                  <tr key={i} style={{ background: i % 2 === 0 ? '#1A1A2E' : '#16213E', borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+                  <tr key={row._id} style={{ background: i % 2 === 0 ? '#1A1A2E' : '#16213E', borderTop: '1px solid rgba(255,255,255,0.04)', opacity: loadingVerif === row._id ? 0.6 : 1, transition: 'opacity 0.2s' }}>
                     <td style={{ padding: '8px 10px', color: '#A78BFA', fontWeight: 600 }}>{row.nopeg}</td>
                     <td style={{ padding: '8px 10px', color: '#E2E8F0' }}>{row.nama}</td>
                     <td style={{ padding: '8px 10px', color: '#94A3B8' }}>{row.project}</td>
@@ -672,9 +683,9 @@ const handleVerifikasiBank = async (id, verified) => {
                       </span>
                     </td>
                     <td style={{ padding: '8px 10px' }}>
-                      <button onClick={() => handleVerifikasiBank(row._id, !row.verifikasiNorek)}
-                        style={{ background: row.verifikasiNorek ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.2)', color: row.verifikasiNorek ? '#F87171' : '#34D399', border: 'none', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontSize: 10, fontWeight: 600 }}>
-                        {row.verifikasiNorek ? '✕ Batal' : '✓ Verif'}
+                      <button onClick={() => handleVerifikasiBank(row._id, !row.verifikasiNorek)} disabled={loadingVerif === row._id}
+                        style={{ background: row.verifikasiNorek ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.2)', color: row.verifikasiNorek ? '#F87171' : '#34D399', border: 'none', borderRadius: 6, padding: '3px 8px', cursor: loadingVerif === row._id ? 'not-allowed' : 'pointer', fontSize: 10, fontWeight: 600, opacity: loadingVerif === row._id ? 0.7 : 1 }}>
+                        {loadingVerif === row._id ? '⏳' : (row.verifikasiNorek ? '✕ Batal' : '✓ Verif')}
                       </button>
                     </td>
                   </tr>

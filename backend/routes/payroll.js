@@ -22,19 +22,25 @@ router.post('/import', upload.single('file'), async (req, res) => {
     const data = XLSX.utils.sheet_to_json(sheet)
     if (!data.length) return res.status(400).json({ error: 'Excel kosong atau format salah' })
 
-    const formatted = data.map(row => ({
-      no: getValue(row, ['no']),
-      nopeg: getValue(row, ['nopeg']),
-      nama: getValue(row, ['nama pegawai', 'nama']),
-      project: getValue(row, ['project']),
-      unit: getValue(row, ['unit']),
-      jumlahBayar: getValue(row, ['jumbyar', 'jumlah bayar', 'jumlahbayar']),
-      rekening: getValue(row, ['rekening']),
-      bank: getValue(row, ['bank']),
-      tahap: getValue(row, ['tahap']),
-      status: 'belum_diproses',
-      verifikasiNorek: false,
-    }))
+    const formatted = data.map(row => {
+      const tahapValue = getValue(row, ['tahap', 'billing tahap', 'biilng', 'stage']) ? String(getValue(row, ['tahap', 'billing tahap', 'biilng', 'stage'])).trim() : ''
+      // Convert "01" -> "1", "02" -> "2", dst. Terima angka 0-9 atau lebih
+      const validTahap = tahapValue && /^\d+$/.test(tahapValue) ? String(parseInt(tahapValue)) : ''
+      
+      return {
+        no: getValue(row, ['no']),
+        nopeg: getValue(row, ['nopeg']),
+        nama: getValue(row, ['nama pegawai', 'nama']),
+        project: getValue(row, ['project']),
+        unit: getValue(row, ['unit']),
+        jumlahBayar: getValue(row, ['jumbyar', 'jumlah bayar', 'jumlahbayar']),
+        rekening: getValue(row, ['rekening']),
+        bank: getValue(row, ['bank']),
+        tahap: validTahap,
+        status: 'belum_diproses',
+        verifikasiNorek: false,
+      }
+    })
 
     await Payroll.deleteMany({})
     await Payroll.insertMany(formatted)

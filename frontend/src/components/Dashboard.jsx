@@ -49,7 +49,7 @@ export default function Dashboard({ permissions }) {
   }
 
   const banks = ['Semua', ...new Set(allData.map(d => d.bank).filter(Boolean))]
-  const tahaps = ['Semua', ...new Set(allData.map(d => String(d.tahap)).filter(Boolean))]
+  const tahaps = ['Semua', ...new Set(allData.map(d => String(d.tahap)).filter(t => t && t !== 'undefined' && t !== 'NaN'))]
   const projects = ['Semua', ...new Set(allData.map(d => d.project).filter(Boolean))]
 
   const filtered = useMemo(() => {
@@ -275,6 +275,7 @@ export default function Dashboard({ permissions }) {
                   cursor: 'pointer', outline: 'none', width: 80
                 }}
               >
+                <option value="" style={{ background: '#1A1A2E', color: '#64748B' }}>-</option>
                 {[0,1,2,3,4,5,6,7,8,9].map(n => (
                   <option key={n} value={String(n)} style={{ background: '#1A1A2E' }}>Tahap {n}</option>
                 ))}

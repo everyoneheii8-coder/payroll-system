@@ -168,7 +168,7 @@ export default function ImportPage() {
               Total data masuk: <strong style={{ color: '#fff', fontSize: 14 }}>{result.total} pegawai</strong>
             </div>
             <div style={{
-              display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12
+              display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, marginBottom: 16
             }}>
               <span style={{ background: 'rgba(52,211,153,0.15)', color: '#34D399', borderRadius: 6, fontSize: 11, padding: '3px 10px', fontWeight: 500 }}>
                 ✓ Data tersimpan ke database
@@ -177,6 +177,43 @@ export default function ImportPage() {
                 ✓ Siap untuk export
               </span>
             </div>
+
+            {/* PREVIEW TABLE */}
+            {result.data && result.data.length > 0 && (
+              <div style={{ marginTop: 16, borderTop: '1px solid rgba(52,211,153,0.2)', paddingTop: 16 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#6EE7B7', marginBottom: 10 }}>
+                  📋 PREVIEW DATA (Baris 1-5 dari {result.total})
+                </div>
+                <div style={{ overflowX: 'auto', background: 'rgba(0,0,0,0.3)', borderRadius: 8, padding: 12 }}>
+                  <table style={{ width: '100%', fontSize: 11, color: '#94A3B8', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid rgba(52,211,153,0.3)' }}>
+                        <th style={{ textAlign: 'left', padding: '8px 4px', color: '#34D399', fontWeight: 700 }}>NOPEG</th>
+                        <th style={{ textAlign: 'left', padding: '8px 4px', color: '#34D399', fontWeight: 700 }}>Nama</th>
+                        <th style={{ textAlign: 'left', padding: '8px 4px', color: '#34D399', fontWeight: 700 }}>Bank</th>
+                        <th style={{ textAlign: 'left', padding: '8px 4px', color: '#34D399', fontWeight: 700 }}>Tahap</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.data.slice(0, 5).map((row, i) => (
+                        <tr key={i} style={{ borderBottom: '1px solid rgba(52,211,153,0.1)' }}>
+                          <td style={{ padding: '8px 4px', color: '#A78BFA' }}>{row.nopeg}</td>
+                          <td style={{ padding: '8px 4px' }}>{row.nama}</td>
+                          <td style={{ padding: '8px 4px', color: '#94A3B8' }}>{row.bank}</td>
+                          <td style={{ 
+                            padding: '8px 4px', 
+                            color: row.tahap ? '#10B981' : '#64748B',
+                            fontWeight: row.tahap ? 700 : 'normal'
+                          }}>
+                            {row.tahap ? `Tahap ${row.tahap}` : '-'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
