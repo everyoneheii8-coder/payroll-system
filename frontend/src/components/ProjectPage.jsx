@@ -71,13 +71,14 @@ export default function ProjectPage() {
     }
   }
 
-  const handleUnduhExcel = async (project) => {
+  const handleUnduhExcel = async (project, bank = 'Semua') => {
     try {
-      const res = await axios.get(`http://localhost:5000/api/payroll/export-project/${encodeURIComponent(project)}`, { responseType: 'blob' })
+      const queryBank = bank !== 'Semua' ? `?bank=${encodeURIComponent(bank)}` : ''
+      const res = await axios.get(`http://localhost:5000/api/payroll/export-project/${encodeURIComponent(project)}${queryBank}`, { responseType: 'blob' })
       const url = URL.createObjectURL(new Blob([res.data]))
       const a = document.createElement('a')
       a.href = url
-      a.download = `${project}_export.xlsx`
+      a.download = bank !== 'Semua' ? `${project}_${bank}.xlsx` : `${project}_export.xlsx`
       a.click()
     } catch {
       alert('Gagal export!')
@@ -255,13 +256,13 @@ export default function ProjectPage() {
                   })}
                 </div>
                 <button
-                  onClick={() => handleUnduhExcel(project)}
+                  onClick={() => handleUnduhExcel(project, activeBank)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6, fontSize: 11,
                     background: '#1D9E75', color: '#fff', border: 'none',
                     padding: '7px 13px', borderRadius: 8, cursor: 'pointer', fontWeight: 700
                   }}>
-                  ↓ Unduh Excel Project
+                  ↓ Unduh {activeBank === 'Semua' ? 'Semua Bank' : activeBank}
                 </button>
               </div>
 
