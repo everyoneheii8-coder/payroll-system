@@ -16,7 +16,10 @@ const payrollSchema = new mongoose.Schema({
     default: 'belum_diproses'
   },
   verifikasiNorek: { type: Boolean, default: false },
-  catatanBendahara: { type: String, default: '' }
+  catatanBendahara: { type: String, default: '' },
+  persentase1: { type: Number, default: 0 },
+  persentase2: { type: Number, default: 0 },
+  persentase3: { type: Number, default: 0 },
 }, { timestamps: true })
 
 module.exports = mongoose.model('Payroll', payrollSchema)

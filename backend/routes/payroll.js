@@ -234,7 +234,92 @@ router.get('/export-bank', async (req, res) => {
 })
 
 // ── WORKFLOW ROUTES (HARUS SEBELUM /:id) ─────────────────────
+// ── Set persentase pembayaran per project (berlaku ke semua pegawai) ──
+router.put('/set-persentase', async (req, res) => {
+  try {
+    const { project, persentase1, persentase2, persentase3 } = req.body
+    if (!project) return res.status(400).json({ error: 'Project wajib diisi' })
+    await Payroll.updateMany(
+      { project },
+      { persentase1: Number(persentase1) || 0, persentase2: Number(persentase2) || 0, persentase3: Number(persentase3) || 0 }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
 
+// ── Export Excel per project, sheet terpisah per bank + ringkasan ──
+router.get('/export-project/:project', async (req, res) => {
+  try {
+    const project = decodeURIComponent(req.params.project)
+    const data = await Payroll.find({ project })
+    if (!data.length) return res.status(404).json({ error: 'Project tidak ditemukan' })
+
+    const wb = XLSX.utils.book_new()
+    const grouped = {}
+    data.forEach(item => {
+      const bank = item.bank || 'UNKNOWN'
+      if (!grouped[bank]) grouped[bank] = []
+      grouped[bank].push(item)
+    })
+
+    let totalSemua = 0, totalP1 = 0, totalP2 = 0, totalP3 = 0
+
+    Object.entries(grouped).forEach(([bank, rows]) => {
+      const sheetData = rows.map(r => {
+        const jumlah = Number(r.jumlahBayar || 0)
+        const nomP1 = Math.round(jumlah * (r.persentase1 || 0) / 100)
+        const nomP2 = Math.round(jumlah * (r.persentase2 || 0) / 100)
+        const nomP3 = Math.round(jumlah * (r.persentase3 || 0) / 100)
+        const sisa = jumlah - nomP1 - nomP2 - nomP3
+        totalSemua += jumlah; totalP1 += nomP1; totalP2 += nomP2; totalP3 += nomP3
+        return {
+          NOPEG: r.nopeg,
+          'NAMA PEGAWAI': r.nama,
+          BANK: r.bank,
+          REKENING: r.rekening,
+          'TOTAL BAYAR': jumlah,
+          'PEMBAYARAN 1 (%)': r.persentase1 || 0,
+          'NOMINAL P1': nomP1,
+          'PEMBAYARAN 2 (%)': r.persentase2 || 0,
+          'NOMINAL P2': nomP2,
+          'PEMBAYARAN 3 (%)': r.persentase3 || 0,
+          'NOMINAL P3': nomP3,
+          'SISA BAYAR': sisa,
+        }
+      })
+      const ws = XLSX.utils.json_to_sheet(sheetData)
+      XLSX.utils.book_append_sheet(wb, ws, bank.substring(0, 31))
+    })
+
+    // Sheet Ringkasan
+    const ringkasanData = Object.entries(grouped).map(([bank, rows]) => {
+      const totalBank = rows.reduce((s, r) => s + Number(r.jumlahBayar || 0), 0)
+      const dibayarBank = rows.reduce((s, r) => {
+        const j = Number(r.jumlahBayar || 0)
+        return s + Math.round(j * (r.persentase1 || 0) / 100) + Math.round(j * (r.persentase2 || 0) / 100) + Math.round(j * (r.persentase3 || 0) / 100)
+      }, 0)
+      return {
+        BANK: bank,
+        'JUMLAH PEGAWAI': rows.length,
+        'TOTAL BAYAR': totalBank,
+        'SUDAH DIBAYAR': dibayarBank,
+        'SISA BAYAR': totalBank - dibayarBank,
+      }
+    })
+    const wsRingkasan = XLSX.utils.json_to_sheet(ringkasanData)
+    XLSX.utils.book_append_sheet(wb, wsRingkasan, 'Ringkasan')
+
+    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
+    res.setHeader('Content-Disposition', `attachment; filename=${project}_export.xlsx`)
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    await History.create({ type: 'EXPORT', fileName: `${project}_export.xlsx` })
+    res.send(buffer)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
 // Billing: Update tahap + status per project serentak
 router.put('/project-status', async (req, res) => {
   try {
