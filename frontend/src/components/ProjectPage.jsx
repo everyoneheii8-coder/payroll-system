@@ -53,7 +53,30 @@ export default function ProjectPage() {
 
   // Simpan perubahan persentase ke backend, berlaku untuk seluruh project
   const handleUbahPersentase = async (project, field, value) => {
-    const updated = { ...persentase[project], [field]: Number(value) }
+    // compute new percentages and ensure total <= 100 by clamping others
+    const current = persentase[project] || { p1: 0, p2: 0, p3: 0 }
+    const newP = { ...current, [field]: Number(value) }
+
+    // if sum > 100, reduce p3 then p2 to fit
+    const sum = (newP.p1 || 0) + (newP.p2 || 0) + (newP.p3 || 0)
+    if (sum > 100) {
+      let excess = sum - 100
+      // try reduce p3 first
+      const reducibleP3 = Math.min(newP.p3, excess)
+      newP.p3 = Math.max(0, newP.p3 - reducibleP3)
+      excess -= reducibleP3
+      if (excess > 0) {
+        const reducibleP2 = Math.min(newP.p2, excess)
+        newP.p2 = Math.max(0, newP.p2 - reducibleP2)
+        excess -= reducibleP2
+      }
+      // if still excess (unlikely), reduce p1
+      if (excess > 0) {
+        newP.p1 = Math.max(0, newP.p1 - excess)
+      }
+    }
+
+    const updated = newP
     setPersentase(prev => ({ ...prev, [project]: updated }))
     setSaving(prev => ({ ...prev, [project]: true }))
     try {
@@ -71,17 +94,53 @@ export default function ProjectPage() {
     }
   }
 
+  // Helper to compute allowed options for a field based on current selections
+  const baseOptions = [0,10,20,25,30,40,50,60,70,75,80,90,100]
+  const getOptions = (project, field) => {
+    const p = persentase[project] || { p1: 0, p2: 0, p3: 0 }
+    if (field === 'p1') return baseOptions
+    if (field === 'p2') {
+      const max = Math.max(0, 100 - (p.p1 || 0))
+      return baseOptions.filter(v => v <= max)
+    }
+    // p3
+    const max3 = Math.max(0, 100 - (p.p1 || 0) - (p.p2 || 0))
+    return baseOptions.filter(v => v <= max3)
+  }
+
   const handleUnduhExcel = async (project, bank = 'Semua') => {
     try {
       const queryBank = bank !== 'Semua' ? `?bank=${encodeURIComponent(bank)}` : ''
-      const res = await axios.get(`http://localhost:5000/api/payroll/export-project/${encodeURIComponent(project)}${queryBank}`, { responseType: 'blob' })
-      const url = URL.createObjectURL(new Blob([res.data]))
+      // Use arraybuffer to avoid issues when backend returns binary
+      const res = await axios.get(
+        `http://localhost:5000/api/payroll/export-project/${encodeURIComponent(project)}${queryBank}`,
+        { responseType: 'arraybuffer' }
+      )
+
+      // Try to parse filename from Content-Disposition header
+      let filename = bank !== 'Semua' ? `${project}_${bank}.xlsx` : `${project}_export.xlsx`
+      const cd = res.headers && (res.headers['content-disposition'] || res.headers['Content-Disposition'])
+      if (cd) {
+        const match = cd.match(/filename\*=UTF-8''([^;\n\r]+)/) || cd.match(/filename="?([^";]+)"?/) || cd.match(/filename=([^;\n\r]+)/)
+        if (match && match[1]) {
+          try { filename = decodeURIComponent(match[1]) } catch { filename = match[1] }
+        }
+      }
+
+      const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      const blob = new Blob([res.data], { type: mime })
+      const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = bank !== 'Semua' ? `${project}_${bank}.xlsx` : `${project}_export.xlsx`
+      a.download = filename
+      // append to DOM for Firefox
+      document.body.appendChild(a)
       a.click()
+      a.remove()
+      // revoke url after short delay
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch {
-      alert('Gagal export!')
+      alert('Gagal export! Periksa backend atau koneksi.')
     }
   }
 
@@ -211,7 +270,7 @@ export default function ProjectPage() {
                           border: '1px solid rgba(255,255,255,0.1)', background: '#0F0F1A',
                           color: '#E2E8F0', width: '100%', fontWeight: 600, cursor: 'pointer'
                         }}>
-                        {[0, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100].map(val => (
+                        {getOptions(project, field).map(val => (
                           <option key={val} value={val}>{val}%</option>
                         ))}
                       </select>

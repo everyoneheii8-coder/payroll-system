@@ -5,20 +5,24 @@ const historySchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    // not required: allow system/generated logs without an associated user
+    required: false
   },
   userName: {
     type: String,
-    required: true
+    required: false,
+    default: 'Unknown'
   },
   userNopeg: {
     type: String,
-    required: true
+    required: false,
+    default: '-'
   },
   userRole: {
     type: String,
-    enum: ['admin', 'sdm', 'akuntansi', 'bendahara', 'billing'],
-    required: true
+    enum: ['admin', 'sdm', 'akuntansi', 'bendahara', 'billing', 'unknown'],
+    required: false,
+    default: 'unknown'
   },
 
   // Activity info

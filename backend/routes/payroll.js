@@ -407,7 +407,21 @@ router.get('/export-project/:project', async (req, res) => {
 
     res.setHeader('Content-Disposition', `attachment; filename=${fileName}`)
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    await History.create({ type: 'EXPORT', fileName })
+
+    // Try to log export action. Route is public (no auth middleware),
+    // so use extractUserInfo to grab info if available and fall back to defaults.
+    try {
+      const userInfo = extractUserInfo(req)
+      await logActivity({
+        ...userInfo,
+        activity: 'EXPORT_FILE',
+        description: `Export project: ${project}`,
+        details: { fileName, project, bankFilter }
+      })
+    } catch (e) {
+      console.error('Failed to log export activity:', e)
+    }
+
     res.send(buffer)
   } catch (err) {
     res.status(500).json({ error: err.message })

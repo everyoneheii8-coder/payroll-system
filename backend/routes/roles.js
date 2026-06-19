@@ -97,7 +97,8 @@ const defaultRoles = {
   }
 }
 
-router.get('/', authMiddleware, async (req, res) => {
+// GET roles tanpa autentikasi - untuk load permissions saat initial load
+router.get('/', async (req, res) => {
   try {
     let data = await Roles.findOne()
 

@@ -26,7 +26,11 @@ axios.interceptors.response.use(
   },
   (error) => {
     // Handle 401 Unauthorized - token expired atau invalid
-    if (error.response?.status === 401) {
+    // Skip untuk endpoint yang tidak perlu auth (seperti /api/roles, /api/auth/login)
+    const url = error.config?.url || ''
+    const isPublicEndpoint = ['/api/roles', '/api/auth/login', '/api/auth/register', '/api/auth/seed-admin'].some(ep => url.includes(ep))
+    
+    if (error.response?.status === 401 && !isPublicEndpoint) {
       console.warn('Token tidak valid atau expired. Redirect ke login...')
       localStorage.removeItem('token')
       localStorage.removeItem('user')

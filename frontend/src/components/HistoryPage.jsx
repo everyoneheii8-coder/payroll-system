@@ -24,8 +24,8 @@ export default function HistoryPage() {
     } catch (err) { console.log(err) }
   }
 
-  // Get unique activity types - dengan null check
-  const activityTypes = [...new Set(history.map(h => h.activity || 'UNKNOWN').filter(Boolean))]
+  // Get unique activity types - dengan null check and fallback to legacy `type`
+  const activityTypes = [...new Set(history.map(h => h.activity || h.type || 'UNKNOWN').filter(Boolean))]
 
   // Filter logic
   const filtered = history.filter(item => {
@@ -245,9 +245,9 @@ export default function HistoryPage() {
                       background: activityStyle.bg, color: activityStyle.color,
                       borderRadius: 20, fontSize: 10,
                       padding: '3px 10px', fontWeight: 700, letterSpacing: 0.5
-                    }}>{item.activity || 'UNKNOWN'}</span>
-                    
-                    {item.userRole && (
+                    }}>{item.activity || item.type || 'UNKNOWN'}</span>
+
+                    {item.userRole && item.userRole !== 'unknown' && (
                       <span style={{
                         background: `rgba(255,255,255,0.1)`, color: roleColor,
                         borderRadius: 20, fontSize: 10,

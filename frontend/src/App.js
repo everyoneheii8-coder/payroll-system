@@ -3,7 +3,7 @@ import { Toaster } from 'react-hot-toast'
 import Sidebar from './components/Sidebar'
 import Dashboard from './components/Dashboard'
 import ImportPage from './components/ImportPage'
-import { Upload, Download, Menu, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import axios from 'axios'
 import ProjectPage from './components/ProjectPage'
 import BankPage from './components/BankPage'
@@ -14,16 +14,100 @@ import ManageRolePage from './components/ManageRolePage'
 import AdminKaryawan from './components/AdminKaryawan'
 import AlurKerja from './components/AlurKerja'
 
+const DEFAULT_ROLES = {
+  admin: {
+    dashboard: true,
+    import: true,
+    project: true,
+    bank: true,
+    export: true,
+    history: true,
+    manageRole: true,
+    editPayroll: true,
+    deletePayroll: true,
+    editTahap: true,
+    alurKerja: true
+  },
+  sdm: {
+    dashboard: true,
+    import: true,
+    project: true,
+    bank: true,
+    export: true,
+    history: true,
+    manageRole: true,
+    editPayroll: true,
+    deletePayroll: true,
+    editTahap: true,
+    alurKerja: true
+  },
+  akuntansi: {
+    dashboard: true,
+    import: false,
+    project: true,
+    bank: true,
+    export: true,
+    history: true,
+    manageRole: false,
+    editPayroll: false,
+    deletePayroll: false,
+    editTahap: false,
+    alurKerja: true
+  },
+  bendahara: {
+    dashboard: true,
+    import: false,
+    project: false,
+    bank: true,
+    export: true,
+    history: true,
+    manageRole: false,
+    editPayroll: false,
+    deletePayroll: false,
+    editTahap: false,
+    alurKerja: true
+  },
+  billing: {
+    dashboard: true,
+    import: false,
+    project: true,
+    bank: false,
+    export: false,
+    history: false,
+    manageRole: false,
+    editPayroll: false,
+    deletePayroll: false,
+    editTahap: true,
+    alurKerja: true
+  }
+}
+
 export default function App() {
+  // State untuk user - ambil dari localStorage
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('user')
+      return saved ? JSON.parse(saved) : null
+    } catch {
+      return null
+    }
+  })
+
+  // State untuk roles
+  const [roles, setRoles] = useState(null)
+  const [isLoadingRoles, setIsLoadingRoles] = useState(true)
+
+  // State UI
   const [active, setActive] = useState(localStorage.getItem('active') || 'dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768)
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
-  const [user, setUser] = useState(
 
-    JSON.parse(
-      localStorage.getItem('user')
-    )
-  )
+  // Update active di localStorage
+  useEffect(() => {
+    localStorage.setItem('active', active)
+  }, [active])
+
+  // Handle resize
   useEffect(() => {
     const handleResize = () => {
       const mobile = window.innerWidth < 768
@@ -34,28 +118,49 @@ export default function App() {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  useEffect(() => {
-    localStorage.setItem('active', active)
-  }, [active])
+  console.log('[App] USER:', user)
+  console.log('[App] ROLE:', user?.role)
+  console.log('[App] IS_LOADING_ROLES:', isLoadingRoles)
 
-  const [roles, setRoles] = useState(null)
-  console.log('USER:', user)
-  console.log('ROLE:', user?.role)
-  console.log('PERMISSION:', roles?.[user?.role])
-  const currentPermission =
-    user && roles
-      ? (roles[user.role] || roles['sdm'])
-      : null
+  // Fetch roles saat component mount
   useEffect(() => {
+    setIsLoadingRoles(true)
+    const timeout = setTimeout(() => {
+      console.warn('[App] Timeout 3s - using DEFAULT_ROLES')
+      setRoles(DEFAULT_ROLES)
+      setIsLoadingRoles(false)
+    }, 3000)
+
     axios
-      .get('http://localhost:5000/api/roles')
+      .get('http://localhost:5000/api/roles', { timeout: 2500 })
       .then(res => {
-        setRoles(res.data.roles)
+        clearTimeout(timeout)
+        console.log('[App] Fetch roles success:', res.data)
+        setRoles(res.data.roles || DEFAULT_ROLES)
+        setIsLoadingRoles(false)
       })
       .catch(err => {
-        console.error(err)
+        clearTimeout(timeout)
+        console.error('[App] Fetch roles error:', err?.message)
+        setRoles(DEFAULT_ROLES)
+        setIsLoadingRoles(false)
       })
+
+    return () => clearTimeout(timeout)
   }, [])
+
+  // Perbarui user di localStorage ketika berubah
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem('user', JSON.stringify(user))
+      localStorage.setItem('role', user.role)
+    } else {
+      localStorage.removeItem('user')
+      localStorage.removeItem('role')
+    }
+  }, [user])
+
+  const currentPermission = user && roles ? (roles[user.role] || roles['sdm']) : null
   const exportGrouped = async () => {
     const res = await axios.get('http://localhost:5000/api/payroll/export-grouped', { responseType: 'blob' })
     const url = URL.createObjectURL(new Blob([res.data]))
@@ -79,25 +184,21 @@ export default function App() {
     const now = new Date()
     return `${now.getDate()} ${bulanIndo[now.getMonth()]} ${now.getFullYear()}`
   }
-  if (!roles) {
+  // Loading state - sedang fetch roles
+  if (isLoadingRoles) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: '100vh'
-        }}
-      >
-        Loading permissions...
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#0A0818' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: 24, marginBottom: 20 }}>⏳</div>
+          <div style={{ color: '#fff' }}>Loading permissions...</div>
+        </div>
       </div>
     )
   }
-  if (!user) {
 
-    return (
-      <LoginPage setUser={setUser} />
-    )
+  // Not authenticated - show login
+  if (!user) {
+    return <LoginPage setUser={setUser} />
   }
   return (
     <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Inter, sans-serif', position: 'relative' }}>
