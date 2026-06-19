@@ -4,6 +4,22 @@ const multer = require('multer');
 const XLSX = require('xlsx');
 const Payroll = require('../models/Payroll');
 const History = require('../models/History');
+const { logActivity, extractUserInfo } = require('../utils/activityLogger');
+const jwt = require('jsonwebtoken');
+
+const JWT_SECRET = 'SECRET_PAYROLL';
+
+// Middleware auth
+const authMiddleware = (req, res, next) => {
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'Token tidak ada' });
+  try {
+    req.user = jwt.verify(token, JWT_SECRET);
+    next();
+  } catch {
+    res.status(401).json({ error: 'Token tidak valid' });
+  }
+};
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -14,7 +30,7 @@ const getValue = (row, keys) => {
 }
 
 // ── IMPORT ────────────────────────────────────────────────────
-router.post('/import', upload.single('file'), async (req, res) => {
+router.post('/import', authMiddleware, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'File tidak ditemukan' })
     const workbook = XLSX.read(req.file.buffer, { type: 'buffer' })
@@ -44,7 +60,20 @@ router.post('/import', upload.single('file'), async (req, res) => {
 
     await Payroll.deleteMany({})
     await Payroll.insertMany(formatted)
-    await History.create({ type: 'IMPORT', fileName: req.file.originalname })
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'IMPORT_FILE',
+      description: `Import file payroll: ${req.file.originalname}`,
+      details: {
+        fileName: req.file.originalname,
+        totalRows: formatted.length,
+        fileSize: req.file.size
+      }
+    });
+
     res.json({ success: true, total: formatted.length, data: formatted })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -52,7 +81,7 @@ router.post('/import', upload.single('file'), async (req, res) => {
 })
 
 // ── TAMBAH MANUAL ─────────────────────────────────────────────
-router.post('/tambah', async (req, res) => {
+router.post('/tambah', authMiddleware, async (req, res) => {
   try {
     const pegawai = new Payroll({
       no: req.body.no, nopeg: req.body.nopeg, nama: req.body.nama,
@@ -62,6 +91,18 @@ router.post('/tambah', async (req, res) => {
       status: 'belum_diproses', verifikasiNorek: false,
     })
     await pegawai.save()
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'TAMBAH_KARYAWAN',
+      description: `Tambah data karyawan manual: ${req.body.nama} (${req.body.nopeg})`,
+      details: {
+        pegawaiData: pegawai.toObject()
+      }
+    });
+
     res.json({ success: true, data: pegawai })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -69,7 +110,7 @@ router.post('/tambah', async (req, res) => {
 })
 
 // ── EXPORT GROUP ──────────────────────────────────────────────
-router.post('/export-group', async (req, res) => {
+router.post('/export-group', authMiddleware, async (req, res) => {
   try {
     const { key, rows } = req.body
     const wb = XLSX.utils.book_new()
@@ -81,6 +122,20 @@ router.post('/export-group', async (req, res) => {
     const ws = XLSX.utils.json_to_sheet(sheetData)
     XLSX.utils.book_append_sheet(wb, ws, key.substring(0, 31))
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'EXPORT_FILE',
+      description: `Export file payroll: ${key}.xlsx`,
+      details: {
+        fileName: `${key}.xlsx`,
+        totalRows: rows.length,
+        groupKey: key
+      }
+    });
+
     res.setHeader('Content-Disposition', `attachment; filename=${key}.xlsx`)
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     res.send(buffer)
@@ -176,7 +231,7 @@ router.get('/ringkasan-project', async (req, res) => {
 })
 
 // ── EXPORT GROUPED ────────────────────────────────────────────
-router.get('/export-grouped', async (req, res) => {
+router.get('/export-grouped', authMiddleware, async (req, res) => {
   try {
     const data = await Payroll.find({}).sort({ project: 1 })
     const wb = XLSX.utils.book_new()
@@ -195,9 +250,22 @@ router.get('/export-grouped', async (req, res) => {
       XLSX.utils.book_append_sheet(wb, ws, project.substring(0, 31))
     })
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'EXPORT_FILE',
+      description: 'Export file payroll grouped by project',
+      details: {
+        fileName: 'payroll_grouped.xlsx',
+        totalProjects: Object.keys(grouped).length,
+        totalRows: data.length
+      }
+    });
+
     res.setHeader('Content-Disposition', 'attachment; filename=payroll_grouped.xlsx')
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    await History.create({ type: 'EXPORT', fileName: 'payroll_grouped.xlsx' })
     res.send(buffer)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -205,7 +273,7 @@ router.get('/export-grouped', async (req, res) => {
 })
 
 // ── EXPORT BANK ───────────────────────────────────────────────
-router.get('/export-bank', async (req, res) => {
+router.get('/export-bank', authMiddleware, async (req, res) => {
   try {
     const data = await Payroll.find({}).sort({ bank: 1, tahap: 1 })
     const wb = XLSX.utils.book_new()
@@ -224,9 +292,22 @@ router.get('/export-bank', async (req, res) => {
       XLSX.utils.book_append_sheet(wb, ws, key.substring(0, 31))
     })
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'EXPORT_FILE',
+      description: 'Export file payroll grouped by bank and stage',
+      details: {
+        fileName: 'payroll_per_bank.xlsx',
+        totalBanks: Object.keys(grouped).length,
+        totalRows: data.length
+      }
+    });
+
     res.setHeader('Content-Disposition', 'attachment; filename=payroll_per_bank.xlsx')
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    await History.create({ type: 'EXPORT', fileName: 'payroll_per_bank.xlsx' })
     res.send(buffer)
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -236,10 +317,24 @@ router.get('/export-bank', async (req, res) => {
 // ── WORKFLOW ROUTES (HARUS SEBELUM /:id) ─────────────────────
 
 // Billing: Update tahap + status per project serentak
-router.put('/project-status', async (req, res) => {
+router.put('/project-status', authMiddleware, async (req, res) => {
   try {
     const { project, tahap } = req.body
     await Payroll.updateMany({ project }, { tahap, status: 'tahap_diisi' })
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'EDIT_KARYAWAN',
+      description: `Update tahap project: ${project} menjadi tahap ${tahap}`,
+      details: {
+        project,
+        newTahap: tahap,
+        newStatus: 'tahap_diisi'
+      }
+    });
+
     res.json({ success: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -247,10 +342,23 @@ router.put('/project-status', async (req, res) => {
 })
 
 // Billing: Tandai siap ekspor
-router.put('/tandai-siap/:project', async (req, res) => {
+router.put('/tandai-siap/:project', authMiddleware, async (req, res) => {
   try {
     const project = decodeURIComponent(req.params.project)
     await Payroll.updateMany({ project }, { status: 'siap_ekspor' })
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'EDIT_KARYAWAN',
+      description: `Tandai project siap ekspor: ${project}`,
+      details: {
+        project,
+        newStatus: 'siap_ekspor'
+      }
+    });
+
     res.json({ success: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -258,10 +366,23 @@ router.put('/tandai-siap/:project', async (req, res) => {
 })
 
 // Bendahara: Tandai sudah dikirim
-router.put('/tandai-kirim/:project', async (req, res) => {
+router.put('/tandai-kirim/:project', authMiddleware, async (req, res) => {
   try {
     const project = decodeURIComponent(req.params.project)
     await Payroll.updateMany({ project }, { status: 'sudah_dikirim' })
+    
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'VERIFIKASI_KEUANGAN',
+      description: `Tandai project sudah dikirim: ${project}`,
+      details: {
+        project,
+        newStatus: 'sudah_dikirim'
+      }
+    });
+
     res.json({ success: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -269,9 +390,9 @@ router.put('/tandai-kirim/:project', async (req, res) => {
 })
 
 // Bendahara: Verifikasi norek per pegawai
-router.put('/verifikasi/:id', async (req, res) => {
+router.put('/verifikasi/:id', authMiddleware, async (req, res) => {
   try {
-
+    const pegawai = await Payroll.findById(req.params.id);
     const updateData = {
       verifikasiNorek: req.body.verifikasiNorek,
       catatanBendahara: req.body.catatanBendahara
@@ -287,6 +408,21 @@ router.put('/verifikasi/:id', async (req, res) => {
       updateData
     )
 
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'VERIFIKASI_NOREK',
+      description: `Verifikasi nomor rekening karyawan: ${pegawai?.nama} (${pegawai?.nopeg})`,
+      details: {
+        karyawanId: req.params.id,
+        karyawanNama: pegawai?.nama,
+        karyawanNopeg: pegawai?.nopeg,
+        verifikasi: req.body.verifikasiNorek,
+        catatan: req.body.catatanBendahara
+      }
+    });
+
     res.json({ success: true })
 
   } catch (err) {
@@ -301,22 +437,59 @@ router.put('/verifikasi/:id', async (req, res) => {
 })
 
 // ── EDIT & DELETE (/:id HARUS PALING BAWAH) ──────────────────
-router.put('/:id', async (req, res) => {
+router.put('/:id', authMiddleware, async (req, res) => {
   try {
+    const before = await Payroll.findById(req.params.id);
     const updated = await Payroll.findByIdAndUpdate(
       req.params.id,
       { nama: req.body.nama, rekening: req.body.rekening, bank: req.body.bank, tahap: req.body.tahap },
       { new: true }
     )
+
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'EDIT_KARYAWAN',
+      description: `Edit data karyawan: ${updated?.nama} (${updated?.nopeg})`,
+      details: {
+        karyawanId: req.params.id,
+        karyawanNama: updated?.nama,
+        karyawanNopeg: updated?.nopeg,
+        perubahan: {
+          nama: { dari: before?.nama, ke: req.body.nama },
+          rekening: { dari: before?.rekening, ke: req.body.rekening },
+          bank: { dari: before?.bank, ke: req.body.bank },
+          tahap: { dari: before?.tahap, ke: req.body.tahap }
+        }
+      }
+    });
+
     res.json({ success: true, data: updated })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
 })
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', authMiddleware, async (req, res) => {
   try {
+    const deleted = await Payroll.findById(req.params.id);
     await Payroll.findByIdAndDelete(req.params.id)
+
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'HAPUS_KARYAWAN',
+      description: `Hapus data karyawan: ${deleted?.nama} (${deleted?.nopeg})`,
+      details: {
+        karyawanId: req.params.id,
+        karyawanNama: deleted?.nama,
+        karyawanNopeg: deleted?.nopeg,
+        dataTerakhir: deleted?.toObject()
+      }
+    });
+
     res.json({ success: true })
   } catch (err) {
     res.status(500).json({ error: err.message })

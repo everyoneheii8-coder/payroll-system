@@ -3,6 +3,8 @@ const router = express.Router()
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const User = require('../models/User')
+const History = require('../models/History')
+const { logActivity, extractUserInfo } = require('../utils/activityLogger')
 
 const JWT_SECRET = 'SECRET_PAYROLL'
 
@@ -75,6 +77,20 @@ router.post('/login', async (req, res) => {
       { expiresIn: '8h' }
     )
 
+    // Log aktivitas login
+    await History.create({
+      userId: user._id,
+      userName: user.nama,
+      userNopeg: user.nopeg,
+      userRole: user.role,
+      activity: 'LOGIN',
+      description: `User login: ${user.nama} (${user.nopeg})`,
+      details: {
+        email: user.email,
+        role: user.role
+      }
+    });
+
     res.json({
       success: true,
       token,
@@ -139,6 +155,21 @@ router.post('/admin/users', authMiddleware, adminOnly, async (req, res) => {
     const user = new User({ nopeg, email, nama, role, password: '' })
     await user.save({ validateBeforeSave: false })
 
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'BUAT_USER',
+      description: `Buat user baru: ${nama} (${nopeg})`,
+      details: {
+        newUserId: user._id,
+        nopeg,
+        email,
+        nama,
+        role
+      }
+    });
+
     res.json({ success: true, data: { nopeg, email, nama, role } })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -148,7 +179,24 @@ router.post('/admin/users', authMiddleware, adminOnly, async (req, res) => {
 // ── ADMIN: Hapus user ────────────────────────────────────────
 router.delete('/admin/users/:id', authMiddleware, adminOnly, async (req, res) => {
   try {
+    const user = await User.findById(req.params.id);
     await User.findByIdAndDelete(req.params.id)
+
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'HAPUS_USER',
+      description: `Hapus user: ${user?.nama} (${user?.nopeg})`,
+      details: {
+        deletedUserId: req.params.id,
+        nopeg: user?.nopeg,
+        email: user?.email,
+        nama: user?.nama,
+        role: user?.role
+      }
+    });
+
     res.json({ success: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -158,11 +206,28 @@ router.delete('/admin/users/:id', authMiddleware, adminOnly, async (req, res) =>
 // ── ADMIN: Update role user ──────────────────────────────────
 router.put('/admin/users/:id', authMiddleware, adminOnly, async (req, res) => {
   try {
+    const before = await User.findById(req.params.id);
     const updated = await User.findByIdAndUpdate(
       req.params.id, 
       { role: req.body.role },
       { new: true, select: '-password' }
     )
+
+    // Log aktivitas
+    const userInfo = extractUserInfo(req);
+    await logActivity({
+      ...userInfo,
+      activity: 'UBAH_ROLE',
+      description: `Ubah role user: ${updated?.nama} (${updated?.nopeg})`,
+      details: {
+        userId: req.params.id,
+        nopeg: updated?.nopeg,
+        nama: updated?.nama,
+        roleDari: before?.role,
+        roleKe: req.body.role
+      }
+    });
+
     res.json({ success: true, data: updated })
   } catch (err) {
     res.status(500).json({ error: err.message })
